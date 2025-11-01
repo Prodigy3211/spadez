@@ -1,7 +1,24 @@
 //Defining All 54 Cards
 
 import React, { useState } from "react"
-import { View, Text, StyleSheet, TouchableOpacity } from "react-native";
+import { View, Text, StyleSheet, TouchableOpacity, Image } from "react-native";
+
+// Mapping spade card ranks to their image assets
+const spadeCardImages: { [key: string]: any } = {
+    'Ace': require("../assets/images/Spadez Assets/aceOfSpades.png"),
+    'King': require("../assets/images/Spadez Assets/kingOfSpades.png"),
+    'Queen': require("../assets/images/Spadez Assets/queenOfSpades.png"),
+    'Jack': require("../assets/images/Spadez Assets/jackOfSpades.png"),
+    'Ten': require("../assets/images/Spadez Assets/tenOfSpades.png"),
+    'Nine': require("../assets/images/Spadez Assets/nineOfSpades.png"),
+    'Eight': require("../assets/images/Spadez Assets/eightOfSpades.png"),
+    'Seven': require("../assets/images/Spadez Assets/sevenOfSpades.png"),
+    'Six': require("../assets/images/Spadez Assets/sixOfSpades.png"),
+    'Five': require("../assets/images/Spadez Assets/fiveOfSpades.png"),
+    'Four': require("../assets/images/Spadez Assets/fourOfSpades.png"),
+    'Three': require("../assets/images/Spadez Assets/threeOfSpades.png"),
+    'Two': require("../assets/images/Spadez Assets/twoOfSpades.png"),
+};
 
 const deckData = [
 
@@ -49,6 +66,9 @@ interface CardProps {
 const Card: React.FC<CardProps> = ({suit, rank, onPress, disabled}) => {
     const cardColor = (suit === 'heart' || suit === 'diamond') ? 'red' : 'black';
     
+    // Check if this is a spade card with an available image
+    const isSpadeCard = suit === 'spade' && spadeCardImages[rank];
+    
     return (
         <TouchableOpacity
             style = {[
@@ -61,8 +81,18 @@ const Card: React.FC<CardProps> = ({suit, rank, onPress, disabled}) => {
         >
         
         <View style = {[ styles.cardContainer, {borderColor: cardColor}]}>
-            <Text style = {[styles.cardText, {color: cardColor} ]}>{rank}</Text>
-            <Text style = {[styles.cardText, {color: cardColor} ]}>{suit}</Text>
+            {isSpadeCard ? (
+                <Image 
+                    source={spadeCardImages[rank]} 
+                    style={styles.cardImage}
+                    resizeMode="contain"
+                />
+            ) : (
+                <>
+                    <Text style = {[styles.cardText, {color: cardColor} ]}>{rank}</Text>
+                    <Text style = {[styles.cardText, {color: cardColor} ]}>{suit}</Text>
+                </>
+            )}
         </View>
         </TouchableOpacity>
 
@@ -135,6 +165,10 @@ const styles = StyleSheet.create({
     },
     disabledCard: {
         opacity: 0.5,
+    },
+    cardImage: {
+        width: '100%',
+        height: '100%',
     },
 });
 
