@@ -12,6 +12,20 @@ export default function CardTable (){
         initializeGame();
     }, []);
 
+    //AI Auto play
+    React.useEffect(() => {
+        if (gameState.phase === 'playing' && gameState.currentPlayer > 0 && gameState.currentPlayer< 4){
+            const aiPlayerIndex = gameState.currentPlayer;
+            const delay = 500; //Delay before the ai plays
+
+            const timer = setTimeout(() => {
+                aiPlayCard(aiPlayerIndex);
+            }, delay);
+
+            return () => clearTimeout(timer);
+        }
+        }, [gameState.currentPlayer, gameState.phase]);
+
     //Handle Bidding
 
     const handlePlayerBid = (bid: number) => {
@@ -26,10 +40,10 @@ export default function CardTable (){
 
     const handlePlayerPlayCard = (card: any) => {
         playCard(0, card);
-        //ai plays
-        setTimeout(() => aiPlayCard(1), 500);
-        setTimeout(() => aiPlayCard(2), 1000);
-        setTimeout(() => aiPlayCard(3), 1500);
+        // //ai plays
+        // setTimeout(() => aiPlayCard(1), 500);
+        // setTimeout(() => aiPlayCard(2), 1000);
+        // setTimeout(() => aiPlayCard(3), 1500);
     }
 
     const getPlayerStyle = (playerIndex: number) => {
@@ -107,7 +121,7 @@ export default function CardTable (){
                 {gameState.phase === 'playing' && gameState.currentPlayer === 0 && (
                     <RenderPlayerCards
                         cards = {gameState.players[0]?.hand || []}
-                        onCardPlay = {handlePlayerPlayCard}
+                        onCardPlay = {gameState.currentPlayer === 0 ? handlePlayerPlayCard : undefined}
                     />
                 )}
                

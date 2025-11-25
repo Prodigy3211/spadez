@@ -1,4 +1,6 @@
+import CardTable from '@/components/CardTable';
 import {useState, useEffect} from 'react';
+import { beginAsyncEvent } from 'react-native/Libraries/Performance/Systrace';
 
 export interface Card {
     id: string;
@@ -172,8 +174,67 @@ export function useGameState () {
     //Who wins the trick
 
     const determineTrickWinner = (trick: PlayedCard[]): number => {
-        return trick [0].playerIndex || 0;
+        if (trick.length === 0) return 0;
+
+        let winner = trick[0];
+
+        //compare new card to current winning card
+        for (let i = 1; i < trick.length; i++) {
+            if(cardBeats(trick[i], winner)) {
+                winner = trick[i];
+            }
+        }
+        return winner.playerIndex;
     };
+
+    //Helper Functions for AI
+
+    const getRankValue = (rank: string): number => {
+        const rankOrder: { [key: string]: number } ={
+            'Two':2,
+            'Three':3,
+            'Four':4,
+            'Five':5,
+            'Six': 6,
+            'Seven': 7,
+            'Eight': 8,
+            'Nine': 9,
+            'Ten': 10,
+            'Jack': 11,
+            'Queen': 12,
+            'King': 13,
+            'Ace': 14,
+            'LittleJoker': 15,
+            'BigJoker': 16
+        };
+        return rankOrder[rank] || 0;
+    };
+
+    const cardBeats = (card1: Card, card2: Card): boolean => {
+        //Jokers Always Win
+        if (card1.rank === 'BigJoker') return card2.rank !== 'BigJoker';
+        if( card1.rank === 'LittleJoker') return card2.rank !== 'BigJoker' && card2.rank !== 'LittleJoker';
+        if (card2.rank === 'BigJoker' || card2.rank === 'LittleJoker') return false;
+
+        // Spades Beat all non-JOker Cards
+
+        if(card1.suit === 'spade' && card2.suit !== 'spade') return true;
+        if(card1.suit !== 'spade'&& card2.suit === 'spade') return false;
+
+        //same Suit Comparison - Higher Rank wins
+        if (card1.suit === card2.suit) {
+            return getRankValue(card1.rank) > getRankValue(card2.rank);
+        }
+        return false;
+    };
+
+    //Get Partner's Card
+
+    const getPartnerIndex = (playerIndex: number): number => {
+        return (playerIndex + 2) % 4;
+    };
+
+
 
     //Ai bidding
 
@@ -191,14 +252,89 @@ export function useGameState () {
     const aiPlayCard = (playerIndex: number) => {
         const player = gameState.players[playerIndex];
         const availableCards = player.hand;
+        const partnerIndex = getPartnerIndex(playerIndex);
+        const currentTrick = gameState.currentTrick;
 
-        //Easy mode - Play first card avaialble
-        if (availableCards.length > 0) {
-            const cardToPlay = availableCards[0];
-            playCard(playerIndex, cardToPlay);
+       if (availableCards.length === 0) return;
+
+       //If no cards on the table - computer should play the Highest Card
+
+       if(currentTrick.length === 0) {
+        const higestCard = availableCards.reduce((best, card) => {
+            const bestValue = getRankValue (best.rank);
+            const cardValue = getRankValue(card.rank);
+            const bestAdjusted = bestValue + (best.suit === 'spade' ? 20: 0);
+            const cardAdjusted = cardValue + (card.suit === 'spade' ? 20: 0);
+            return cardAdjusted > bestAdjusted ? card : best;
+        });
+        playCard (playerIndex, higestCard);
+        return;
+    }
+
+    //Get Opponent Cards
+    const opponentCards = currentTrick.filter(
+        playedCard => playedCard.playerIndex !== partnerIndex
+    );
+    const partnerCard = currentTrick.find(
+        playedCard => playedCard.playerIndex === partnerIndex
+    );
+
+    //If no opponent cards and Partner has played, play the lowest card to not cut the partner
+    if(opponentCards.length === 0){
+        const lowestCard = availableCards.reduce((best, card) => {
+            const bestValue = getRankValue(best.rank) + (best.suit === 'spade' ? 20:0);
+            const cardValue = getRankValue(card.rank) + (card.suit === 'spade' ? 20:0);
+            return cardValue < bestValue ? card : best;
+        });
+        playCard(playerIndex, lowestCard);
+        return;
+    }
+
+    //Check if Partner's card beat's all Opponent's cards 
+
+    const partnerIsWinning = partnerCard && opponentCards.every(opponentCard =>
+        cardBeats(partnerCard, opponentCard)
+    );
+
+    let cardToPlay: Card;
+
+    if (partnerIsWinning) {
+        //play the lowest card possible
+        cardToPlay =  availableCards.reduce((best, card) => {
+            const bestValue = getRankValue(best.rank) + (best.suit === 'spade' ? 20: 0);
+            const cardValue = getRankValue(card.rank) + (card.suit === 'spade' ? 20: 0);
+            return cardValue < bestValue ? card : best;
+        });
+    } else {
+        //play the highest card possible
+        const cardsThatBeatAllOpponents = availableCards.filter(card => {
+            return opponentCards.every(opponentCard =>
+                cardBeats(card, opponentCard)
+            );
+        });
+// IF no card can beat all opponents, Play a low card
+        if (cardsThatBeatAllOpponents.length > 0) {
+            cardToPlay = availableCards.reduce((best, card) => {
+                const bestValue = getRankValue(best.rank) + (best.suit === 'spade' ? 20: 0);
+                const cardValue = getRankValue(card.rank) + (card.suit === 'spade' ? 20: 0);
+                return cardValue < bestValue ? card : best;
+            });
+        } else {
+            //If no card can beat all opponents, Play a low card
+            cardToPlay = availableCards.reduce((best, card) => {
+                const bestValue = getRankValue(best.rank) + (best.suit === 'spade' ? 20: 0);
+                const cardValue = getRankValue(card.rank) + (card.suit === 'spade' ? 20: 0);
+                return cardValue < bestValue ? card : best;
+            });
         }
+    }
+
+    playCard(playerIndex, cardToPlay);
+
+
     };
 
+   
     return {
         gameState,
         initializeGame,
